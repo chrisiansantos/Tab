@@ -1,0 +1,20 @@
+{
+  "name": "tab-chrome-extension",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Extensión de Chrome (Manifest V3) que organiza inteligentemente las pestañas abiertas en grupos nativos por dominio y temática, 100% local.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/run-tests.mjs",
+    "zip": "node scripts/package-zip.mjs",
+    "verify": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.33",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.25.4",
+    "typescript": "^5.8.3"
+  }
+}

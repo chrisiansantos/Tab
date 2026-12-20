@@ -1,0 +1,46 @@
+import type { RuntimeRequest } from '../shared/types.js';
+import { createChromeBrowserAdapter, TabOrganizer } from './organizer.js';
+import { createChromeStorageAdapter } from './storage.js';
+
+const storage = createChromeStorageAdapter();
+const browser = createChromeBrowserAdapter();
+const organizer = new TabOrganizer(browser, storage);
+
+chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResponse) => {
+  if (!message || typeof message !== 'object' || !('type' in message)) {
+    return false;
+  }
+
+  const handle = async () => {
+    switch (message.type) {
+      case 'GET_STATE':
+        return organizer.getWindowState(message.windowId);
+      case 'ORGANIZE_WINDOW':
+        return organizer.organizeWindow(message.windowId);
+      case 'UNDO_LAST_ORGANIZE':
+        return organizer.undoLastOrganize(message.windowId);
+      case 'FOCUS_GROUP':
+        return organizer.focusGroup(message.groupId, message.windowId);
+      default:
+        return { ok: false, message: 'Acción no reconocida.' };
+    }
+  };
+
+  handle()
+    .then((result) => sendResponse(result))
+    .catch((err: unknown) => {
+      const errorMessage = err instanceof Error ? err.message : 'Error inesperado en Tab.';
+      sendResponse({ ok: false, message: errorMessage });
+    });
+
+  return true;
+});
+
+// Keep storage clean when Chrome tab groups or windows are closed by the user.
+chrome.tabGroups.onRemoved.addListener((group) => {
+  void storage.removeManagedGroupById(group.id);
+});
+
+chrome.windows.onRemoved.addListener((windowId) => {
+  void storage.clearWindow(windowId);
+});
