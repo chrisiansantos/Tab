@@ -1,6 +1,9 @@
 import { CHROME_COLOR_HEX } from '../shared/colors.js';
 import type { ActionResult, GroupSummaryItem, RuntimeRequest, WindowStateResponse } from '../shared/types.js';
 
+const appEl = document.querySelector('.app') as HTMLElement;
+const btnToggleEnabled = document.getElementById('btn-toggle-enabled') as HTMLButtonElement;
+const powerLabel = document.getElementById('power-label') as HTMLSpanElement;
 const statTabsEl = document.getElementById('stat-tabs') as HTMLSpanElement;
 const statGroupsEl = document.getElementById('stat-groups') as HTMLSpanElement;
 const statUngroupedEl = document.getElementById('stat-ungrouped') as HTMLSpanElement;
@@ -12,9 +15,12 @@ const statusBanner = document.getElementById('status-banner') as HTMLDivElement;
 const statusText = document.getElementById('status-text') as HTMLSpanElement;
 const groupsList = document.getElementById('groups-list') as HTMLUListElement;
 const emptyState = document.getElementById('empty-state') as HTMLDivElement;
+const emptyTitle = document.getElementById('empty-title') as HTMLParagraphElement;
+const emptyDesc = document.getElementById('empty-desc') as HTMLParagraphElement;
 const manualMeta = document.getElementById('manual-meta') as HTMLSpanElement;
 
 let currentWindowId: number | undefined;
+let currentEnabled = true;
 let isBusy = false;
 let bannerTimeout: number | undefined;
 
@@ -29,6 +35,13 @@ const REORGANIZE_ICON_SVG = `
   <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path d="M15.5 10A5.5 5.5 0 1 1 13.85 6.07" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
     <path d="M14.25 3.5V6.75H11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+`;
+
+const PAUSED_ICON_SVG = `
+  <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M10 3.25V9.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+    <path d="M6.25 5.45A6 6 0 1 0 13.75 5.45" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
   </svg>
 `;
 
@@ -113,20 +126,43 @@ function renderGroups(groups: GroupSummaryItem[]): void {
 
 function renderState(state: WindowStateResponse): void {
   currentWindowId = state.windowId;
+  currentEnabled = state.enabled;
   statTabsEl.textContent = String(state.totalTabs);
   statGroupsEl.textContent = String(state.totalGroups);
   statUngroupedEl.textContent = String(state.ungroupedTabs);
 
-  if (state.managedGroupsCount > 0) {
+  appEl.classList.toggle('is-disabled', !state.enabled);
+  btnToggleEnabled.classList.toggle('is-on', state.enabled);
+  btnToggleEnabled.classList.toggle('is-off', !state.enabled);
+  btnToggleEnabled.setAttribute('aria-checked', String(state.enabled));
+  btnToggleEnabled.title = state.enabled
+    ? 'Desactivar Tab y quitar sus grupos'
+    : 'Activar Tab y organizar pestañas';
+  powerLabel.textContent = state.enabled ? 'Activa' : 'Apagada';
+
+  if (!state.enabled) {
+    organizeLabel.textContent = 'Tab está apagada';
+    organizeIcon.innerHTML = PAUSED_ICON_SVG;
+    emptyTitle.textContent = 'Extensión apagada';
+    emptyDesc.textContent =
+      'Los grupos automáticos de Tab están desactivados. Activa el interruptor superior para volver a agrupar tus pestañas.';
+  } else if (state.managedGroupsCount > 0) {
     organizeLabel.textContent = 'Volver a organizar';
     organizeIcon.innerHTML = REORGANIZE_ICON_SVG;
+    emptyTitle.textContent = 'Sin grupos activos';
+    emptyDesc.innerHTML =
+      'Pulsa <strong>Organizar pestañas</strong> para agrupar automáticamente por tema y dominio sin cerrar ninguna pestaña.';
   } else {
     organizeLabel.textContent = 'Organizar pestañas';
     organizeIcon.innerHTML = SPARK_ICON_SVG;
+    emptyTitle.textContent = 'Sin grupos activos';
+    emptyDesc.innerHTML =
+      'Pulsa <strong>Organizar pestañas</strong> para agrupar automáticamente por tema y dominio sin cerrar ninguna pestaña.';
   }
 
-  btnUndo.disabled = isBusy || !state.canUndo;
-  btnOrganize.disabled = isBusy;
+  btnToggleEnabled.disabled = isBusy;
+  btnUndo.disabled = isBusy || !state.enabled || !state.canUndo;
+  btnOrganize.disabled = isBusy || !state.enabled;
 
   if (state.manualGroupsCount > 0) {
     const label = state.manualGroupsCount === 1 ? '1 manual protegido' : `${state.manualGroupsCount} manuales protegidos`;
@@ -143,8 +179,9 @@ function renderState(state: WindowStateResponse): void {
 
 function setBusy(busy: boolean): void {
   isBusy = busy;
-  btnOrganize.disabled = busy;
-  btnOrganize.classList.toggle('is-loading', busy);
+  btnToggleEnabled.disabled = busy;
+  btnOrganize.disabled = busy || !currentEnabled;
+  btnOrganize.classList.toggle('is-loading', busy && currentEnabled);
   if (busy) {
     btnUndo.disabled = true;
   }
@@ -205,6 +242,28 @@ async function handleUndo(): Promise<void> {
   }
 }
 
+async function handleToggleEnabled(): Promise<void> {
+  if (isBusy) return;
+  const nextEnabled = !currentEnabled;
+  setBusy(true);
+  try {
+    const result = await sendMessage<ActionResult>({
+      type: 'SET_ENABLED',
+      enabled: nextEnabled,
+      windowId: currentWindowId,
+    });
+    if (result?.state) {
+      renderState(result.state);
+    }
+    showBanner(result.message, nextEnabled ? 'success' : 'info');
+  } catch {
+    showBanner('No se pudo cambiar el estado de Tab.', 'info');
+  } finally {
+    setBusy(false);
+    await loadState();
+  }
+}
+
 async function handleFocusGroup(groupId: number): Promise<void> {
   try {
     const result = await sendMessage<ActionResult>({
@@ -219,6 +278,10 @@ async function handleFocusGroup(groupId: number): Promise<void> {
     // Non-critical UI interaction
   }
 }
+
+btnToggleEnabled.addEventListener('click', () => {
+  void handleToggleEnabled();
+});
 
 btnOrganize.addEventListener('click', () => {
   void handleOrganize();

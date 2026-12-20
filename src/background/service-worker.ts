@@ -21,6 +21,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
         return organizer.undoLastOrganize(message.windowId);
       case 'FOCUS_GROUP':
         return organizer.focusGroup(message.groupId, message.windowId);
+      case 'SET_ENABLED':
+        return organizer.setEnabled(message.enabled, message.windowId);
       default:
         return { ok: false, message: 'Acción no reconocida.' };
     }
@@ -44,3 +46,13 @@ chrome.tabGroups.onRemoved.addListener((group) => {
 chrome.windows.onRemoved.addListener((windowId) => {
   void storage.clearWindow(windowId);
 });
+
+chrome.runtime.onInstalled.addListener(() => {
+  void organizer.syncBadge();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  void organizer.syncBadge();
+});
+
+void organizer.syncBadge();

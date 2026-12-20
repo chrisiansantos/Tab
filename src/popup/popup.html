@@ -30,10 +30,19 @@
             <p class="brand-subtitle">Organizador inteligente</p>
           </div>
         </div>
-        <span class="badge-local" title="Procesamiento 100% local en tu navegador">
-          <span class="badge-dot"></span>
-          Local
-        </span>
+        <button
+          id="btn-toggle-enabled"
+          class="power-toggle is-on"
+          type="button"
+          role="switch"
+          aria-checked="true"
+          title="Desactivar Tab y quitar sus grupos"
+        >
+          <span class="power-label" id="power-label">Activa</span>
+          <span class="power-track" aria-hidden="true">
+            <span class="power-thumb"></span>
+          </span>
+        </button>
       </header>
 
       <section class="stats-grid" aria-label="Resumen de la ventana actual">
@@ -87,15 +96,15 @@
         <ul id="groups-list" class="groups-list" aria-label="Lista de grupos de pestañas"></ul>
 
         <div id="empty-state" class="empty-state hidden">
-          <p class="empty-title">Sin grupos activos</p>
-          <p class="empty-desc">
+          <p class="empty-title" id="empty-title">Sin grupos activos</p>
+          <p class="empty-desc" id="empty-desc">
             Pulsa <strong>Organizar pestañas</strong> para agrupar automáticamente por tema y dominio sin cerrar ninguna pestaña.
           </p>
         </div>
       </section>
 
       <footer class="footer">
-        <span class="footer-note">Conserva grupos manuales · Nunca cierra pestañas</span>
+        <span class="footer-note">100% local · Conserva grupos manuales · Nunca cierra pestañas</span>
       </footer>
     </main>
 

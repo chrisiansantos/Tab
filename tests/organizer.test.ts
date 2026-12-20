@@ -49,7 +49,12 @@ function createMockEnv(initialTabs: MockTab[], initialGroups: MockGroup[] = []) 
     }
   }
 
+  const badgeStates: boolean[] = [];
+
   const browser: ChromeBrowserAdapter = {
+    async setActionBadge(enabled: boolean) {
+      badgeStates.push(enabled);
+    },
     async getLastFocusedWindowId() {
       return 1;
     },
@@ -119,6 +124,7 @@ function createMockEnv(initialTabs: MockTab[], initialGroups: MockGroup[] = []) 
   return {
     tabs,
     groups,
+    badgeStates,
     organizer: new TabOrganizer(browser, memoryStorage),
   };
 }
@@ -220,4 +226,57 @@ test('treats a Tab-created group as manual once the user renames it', async () =
   assert.equal(second.preservedManualGroups, 1);
   assert.equal(groups.get(ytGroup.id)?.title, 'Música');
   assert.equal(tabs.find((t) => t.id === 1)?.groupId, ytGroup.id);
+});
+
+test('disabling Tab removes Tab-created groups, keeps manual groups and tabs intact, and re-enabling restores grouping', async () => {
+  const initialTabs: MockTab[] = [
+    { id: 1, windowId: 1, url: 'https://docs.google.com/document/d/1', title: 'Manual Doc', index: 0, pinned: false, groupId: 77, active: false },
+    { id: 2, windowId: 1, url: 'https://www.youtube.com/watch?v=1', title: 'Video 1 - YouTube', index: 1, pinned: false, groupId: -1, active: true },
+    { id: 3, windowId: 1, url: 'https://www.youtube.com/watch?v=2', title: 'Video 2 - YouTube', index: 2, pinned: false, groupId: -1, active: false },
+    { id: 4, windowId: 1, url: 'https://chatgpt.com', title: 'ChatGPT', index: 3, pinned: false, groupId: -1, active: false },
+    { id: 5, windowId: 1, url: 'https://gemini.google.com', title: 'Gemini', index: 4, pinned: false, groupId: -1, active: false },
+  ];
+  const manualGroup: MockGroup = {
+    id: 77,
+    windowId: 1,
+    title: 'Personal',
+    color: 'green',
+    collapsed: false,
+  };
+
+  const { tabs, groups, badgeStates, organizer } = createMockEnv(initialTabs, [manualGroup]);
+
+  // Organize while enabled
+  const orgRes = await organizer.organizeWindow(1);
+  assert.equal(orgRes.ok, true);
+  assert.equal(orgRes.state.enabled, true);
+  assert.equal(orgRes.state.managedGroupsCount, 2);
+  assert.equal(orgRes.state.manualGroupsCount, 1);
+
+  // Disable Tab -> Tab groups removed, manual group preserved, zero tabs closed
+  const offRes = await organizer.setEnabled(false, 1);
+  assert.equal(offRes.ok, true);
+  assert.equal(offRes.state.enabled, false);
+  assert.equal(offRes.state.managedGroupsCount, 0);
+  assert.equal(offRes.state.manualGroupsCount, 1);
+  assert.equal(tabs.length, 5);
+  assert.equal(tabs.find((t) => t.id === 1)?.groupId, 77);
+  assert.equal(groups.get(77)?.title, 'Personal');
+  assert.equal(tabs.find((t) => t.id === 2)?.groupId, -1);
+  assert.equal(tabs.find((t) => t.id === 4)?.groupId, -1);
+  assert.equal(badgeStates.at(-1), false);
+
+  // Organizing while disabled must be blocked safely
+  const blocked = await organizer.organizeWindow(1);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.state.managedGroupsCount, 0);
+
+  // Re-enable Tab -> groups are created again automatically
+  const onRes = await organizer.setEnabled(true, 1);
+  assert.equal(onRes.ok, true);
+  assert.equal(onRes.state.enabled, true);
+  assert.equal(onRes.state.managedGroupsCount, 2);
+  assert.equal(onRes.state.manualGroupsCount, 1);
+  assert.equal(tabs.length, 5);
+  assert.equal(badgeStates.at(-1), true);
 });

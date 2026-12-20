@@ -10,9 +10,13 @@ const STORAGE_KEYS = {
   managedGroupsByWindow: 'tab_managed_groups_v1',
   undoSnapshotsByWindow: 'tab_undo_snapshots_v1',
   lastOrganizedAtByWindow: 'tab_last_organized_v1',
+  enabled: 'tab_enabled_v1',
 } as const;
 
 export interface StorageAdapter {
+  getEnabled(): Promise<boolean>;
+  setEnabled(enabled: boolean): Promise<void>;
+  getAllManagedWindowIds(): Promise<number[]>;
   getManagedGroups(windowId: number): Promise<ManagedGroupRecord[]>;
   setManagedGroups(windowId: number, records: ManagedGroupRecord[]): Promise<void>;
   removeManagedGroupById(groupId: number): Promise<void>;
@@ -45,6 +49,23 @@ export function createChromeStorageAdapter(
   }
 
   return {
+    async getEnabled(): Promise<boolean> {
+      const result = await area.get(STORAGE_KEYS.enabled);
+      const value = result[STORAGE_KEYS.enabled];
+      return typeof value === 'boolean' ? value : true;
+    },
+
+    async setEnabled(enabled: boolean): Promise<void> {
+      await area.set({ [STORAGE_KEYS.enabled]: enabled });
+    },
+
+    async getAllManagedWindowIds(): Promise<number[]> {
+      const map = await readMap<ManagedGroupRecord[]>(STORAGE_KEYS.managedGroupsByWindow);
+      return Object.keys(map)
+        .map((k) => Number(k))
+        .filter((id) => Number.isFinite(id));
+    },
+
     async getManagedGroups(windowId: number): Promise<ManagedGroupRecord[]> {
       const map = await readMap<ManagedGroupRecord[]>(STORAGE_KEYS.managedGroupsByWindow);
       return map[String(windowId)] ?? [];

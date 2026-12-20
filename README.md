@@ -19,4 +19,4 @@ La versión lista para Chrome se genera en `dist/`.
 
 ## Uso
 
-Haz clic en el icono de **Tab** en la barra de Chrome y pulsa **Organizar pestañas**. Puedes volver a organizar en cualquier momento o pulsar **Deshacer última organización** para revertir el último cambio. Los grupos creados manualmente se conservan intactos.
+Haz clic en el icono de **Tab** en la barra de Chrome y pulsa **Organizar pestañas**. Puedes volver a organizar en cualquier momento, pulsar **Deshacer última organización** para revertir el último cambio o usar el interruptor **Activa / Apagada** en la esquina superior para habilitar o deshabilitar la extensión (al apagarla se quitan los grupos creados por Tab conservando los manuales y sin cerrar ninguna pestaña).

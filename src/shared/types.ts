@@ -74,6 +74,7 @@ export interface GroupSummaryItem {
 
 export interface WindowStateResponse {
   windowId: number;
+  enabled: boolean;
   totalTabs: number;
   pinnedTabs: number;
   ungroupedTabs: number;
@@ -99,4 +100,5 @@ export type RuntimeRequest =
   | { type: 'GET_STATE'; windowId?: number }
   | { type: 'ORGANIZE_WINDOW'; windowId?: number }
   | { type: 'UNDO_LAST_ORGANIZE'; windowId?: number }
-  | { type: 'FOCUS_GROUP'; groupId: number; windowId?: number };
+  | { type: 'FOCUS_GROUP'; groupId: number; windowId?: number }
+  | { type: 'SET_ENABLED'; enabled: boolean; windowId?: number };

@@ -26,6 +26,7 @@ export interface ChromeBrowserAdapter {
   ): Promise<chrome.tabGroups.TabGroup | undefined>;
   moveTab(tabId: number, index: number): Promise<void>;
   activateTab(tabId: number): Promise<void>;
+  setActionBadge?(enabled: boolean): Promise<void>;
 }
 
 export function createChromeBrowserAdapter(): ChromeBrowserAdapter {
@@ -78,6 +79,15 @@ export function createChromeBrowserAdapter(): ChromeBrowserAdapter {
 
     async activateTab(tabId: number): Promise<void> {
       await chrome.tabs.update(tabId, { active: true });
+    },
+
+    async setActionBadge(enabled: boolean): Promise<void> {
+      if (enabled) {
+        await chrome.action.setBadgeText({ text: '' });
+      } else {
+        await chrome.action.setBadgeBackgroundColor({ color: '#334155' });
+        await chrome.action.setBadgeText({ text: 'OFF' });
+      }
     },
   };
 }
@@ -148,7 +158,8 @@ export class TabOrganizer {
 
   async getWindowState(windowIdInput?: number): Promise<WindowStateResponse> {
     const windowId = await this.resolveWindowId(windowIdInput);
-    const [tabs, liveGroups, undoSnapshot, lastOrganizedAt] = await Promise.all([
+    const [enabled, tabs, liveGroups, undoSnapshot, lastOrganizedAt] = await Promise.all([
+      this.storage.getEnabled(),
       this.browser.queryTabs(windowId),
       this.browser.queryTabGroups(windowId),
       this.storage.getUndoSnapshot(windowId),
@@ -201,6 +212,7 @@ export class TabOrganizer {
 
     return {
       windowId,
+      enabled,
       totalTabs: tabs.length,
       pinnedTabs,
       ungroupedTabs,
@@ -216,6 +228,18 @@ export class TabOrganizer {
 
   async organizeWindow(windowIdInput?: number): Promise<ActionResult> {
     const windowId = await this.resolveWindowId(windowIdInput);
+    const enabled = await this.storage.getEnabled();
+    if (!enabled) {
+      const state = await this.getWindowState(windowId);
+      return {
+        ok: false,
+        message: 'Tab está desactivada. Actívala para organizar tus pestañas.',
+        groupsCreated: 0,
+        tabsOrganized: 0,
+        state,
+      };
+    }
+
     const [tabs, liveGroups] = await Promise.all([
       this.browser.queryTabs(windowId),
       this.browser.queryTabGroups(windowId),
@@ -500,6 +524,87 @@ export class TabOrganizer {
     return {
       ok: true,
       message: 'Grupo enfocado.',
+      state,
+    };
+  }
+
+  async syncBadge(): Promise<void> {
+    const enabled = await this.storage.getEnabled();
+    await this.browser.setActionBadge?.(enabled);
+  }
+
+  async setEnabled(enabled: boolean, windowIdInput?: number): Promise<ActionResult> {
+    const windowId = await this.resolveWindowId(windowIdInput);
+    await this.storage.setEnabled(enabled);
+    await this.browser.setActionBadge?.(enabled);
+
+    if (!enabled) {
+      const trackedWindowIds = new Set<number>(await this.storage.getAllManagedWindowIds());
+      trackedWindowIds.add(windowId);
+
+      let removedGroupsCount = 0;
+      let ungroupedTabsCount = 0;
+
+      for (const targetWinId of trackedWindowIds) {
+        try {
+          const [tabs, liveGroups] = await Promise.all([
+            this.browser.queryTabs(targetWinId),
+            this.browser.queryTabGroups(targetWinId),
+          ]);
+          const managedIds = await this.getActiveManagedGroupIds(targetWinId, liveGroups);
+          if (managedIds.size > 0) {
+            const tabIdsToUngroup = tabs
+              .filter(
+                (t): t is chrome.tabs.Tab & { id: number } =>
+                  t.id !== undefined &&
+                  !t.pinned &&
+                  t.groupId !== undefined &&
+                  managedIds.has(t.groupId)
+              )
+              .map((t) => t.id);
+
+            if (tabIdsToUngroup.length > 0) {
+              await this.browser.ungroupTabs(tabIdsToUngroup);
+              removedGroupsCount += managedIds.size;
+              ungroupedTabsCount += tabIdsToUngroup.length;
+            }
+          }
+          await Promise.all([
+            this.storage.setManagedGroups(targetWinId, []),
+            this.storage.setUndoSnapshot(targetWinId, null),
+          ]);
+        } catch {
+          // A previously tracked window may have been closed; clean up its storage safely.
+          await this.storage.clearWindow(targetWinId);
+        }
+      }
+
+      const state = await this.getWindowState(windowId);
+      const message =
+        removedGroupsCount > 0
+          ? `Tab desactivada · ${removedGroupsCount} ${removedGroupsCount === 1 ? 'grupo quitado' : 'grupos quitados'} (${ungroupedTabsCount} pestañas liberadas)`
+          : 'Tab desactivada · Los grupos automáticos están apagados.';
+
+      return {
+        ok: true,
+        message,
+        state,
+      };
+    }
+
+    // When re-enabled, organize the current window automatically if possible.
+    const organizeResult = await this.organizeWindow(windowId);
+    if (organizeResult.ok) {
+      return {
+        ...organizeResult,
+        message: `Tab activada · ${organizeResult.message}`,
+      };
+    }
+
+    const state = await this.getWindowState(windowId);
+    return {
+      ok: true,
+      message: 'Tab activada · Lista para organizar tus pestañas.',
       state,
     };
   }
