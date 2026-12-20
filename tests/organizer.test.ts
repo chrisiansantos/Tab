@@ -176,6 +176,8 @@ test('organizes tabs, preserves manual groups, supports re-organize and undo, an
   assert.ok(ytGroup);
   assert.notEqual(aiGroup!.color, 'purple');
   assert.equal(ytGroup!.color, 'red');
+  assert.equal(aiGroup!.collapsed, true);
+  assert.equal(ytGroup!.collapsed, true);
 
   // Add two new DEV tabs and re-organize
   tabs.push(
@@ -271,7 +273,7 @@ test('disabling Tab removes Tab-created groups, keeps manual groups and tabs int
   assert.equal(blocked.ok, false);
   assert.equal(blocked.state.managedGroupsCount, 0);
 
-  // Re-enable Tab -> groups are created again automatically
+  // Re-enable Tab -> groups are created again automatically and collapsed
   const onRes = await organizer.setEnabled(true, 1);
   assert.equal(onRes.ok, true);
   assert.equal(onRes.state.enabled, true);
@@ -279,4 +281,9 @@ test('disabling Tab removes Tab-created groups, keeps manual groups and tabs int
   assert.equal(onRes.state.manualGroupsCount, 1);
   assert.equal(tabs.length, 5);
   assert.equal(badgeStates.at(-1), true);
+  for (const g of onRes.state.groups) {
+    if (g.managedByTab) {
+      assert.equal(g.collapsed, true);
+    }
+  }
 });

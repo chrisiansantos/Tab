@@ -61,7 +61,7 @@ test('groups cross-site related articles and search queries by topic rather than
   assert.deepEqual(byTitle.get('AI')?.tabIds, [4, 5]);
 });
 
-test('avoids unnecessary 1-tab groups for unrelated singleton pages and skips pinned/internal tabs', () => {
+test('groups unrelated uncategorized pages into OTR (grey) and skips pinned/internal tabs', () => {
   const tabs: ClassifiableTab[] = [
     makeTab(1, 'https://mail.google.com/mail/u/0/#inbox', 'Gmail', { pinned: true }),
     makeTab(2, 'chrome://newtab/', 'Nueva pestaña'),
@@ -71,11 +71,16 @@ test('avoids unnecessary 1-tab groups for unrelated singleton pages and skips pi
   ];
 
   const result = classifyTabs(tabs);
-  assert.equal(result.groups.length, 0);
+  assert.equal(result.groups.length, 1);
+  assert.equal(result.groups[0]?.title, 'OTR');
+  assert.equal(result.groups[0]?.color, 'grey');
+  assert.equal(result.groups[0]?.reason, 'other');
+  assert.deepEqual(result.groups[0]?.tabIds, [3, 4, 5]);
   assert.ok(!result.ungroupedTabIds.includes(1)); // pinned excluded completely
+  assert.deepEqual(result.ungroupedTabIds, [2]); // internal newtab remains ungrouped
 });
 
-test('discovers cross-domain semantic clusters for niche topics not in static taxonomy', () => {
+test('discovers cross-domain semantic clusters and places remaining unmatched tabs in OTR (grey)', () => {
   const tabs: ClassifiableTab[] = [
     makeTab(1, 'https://cocinacasera.example/lasagna', 'Receta autentica de lasagna italiana con bechamel'),
     makeTab(2, 'https://saboresdelmundo.example/pasta', 'Lasagna italiana paso a paso con salsa bechamel'),
@@ -83,10 +88,12 @@ test('discovers cross-domain semantic clusters for niche topics not in static ta
   ];
 
   const result = classifyTabs(tabs);
-  assert.equal(result.groups.length, 1);
+  assert.equal(result.groups.length, 2);
   assert.deepEqual(result.groups[0]?.tabIds, [1, 2]);
   assert.equal(result.groups[0]?.reason, 'semantic');
-  assert.deepEqual(result.ungroupedTabIds, [3]);
+  assert.equal(result.groups[1]?.title, 'OTR');
+  assert.equal(result.groups[1]?.color, 'grey');
+  assert.deepEqual(result.groups[1]?.tabIds, [3]);
 });
 
 test('respects reserved colors from manual groups to prevent color collisions', () => {

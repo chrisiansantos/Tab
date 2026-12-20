@@ -437,10 +437,29 @@ export function classifyTabs(
     });
   }
 
+  // Layer 4: Group any remaining uncategorized tabs into 'OTR' (grey)
+  const remainingOtherIds = eligibleFeatures
+    .filter((f) => !assignedTabIds.has(f.tabId))
+    .map((f) => f.tabId);
+
+  if (remainingOtherIds.length > 0) {
+    for (const id of remainingOtherIds) assignedTabIds.add(id);
+    rawGroups.push({
+      key: 'other:otr',
+      title: 'OTR',
+      preferredColor: 'grey',
+      tabIds: remainingOtherIds,
+      reason: 'other',
+      priority: 10,
+    });
+  }
+
   // Anti-fragmentation cap: keep the strongest / largest groups if exceeding maxGroups
   let finalRawGroups = rawGroups;
   if (rawGroups.length > maxGroups) {
     const ranked = [...rawGroups].sort((a, b) => {
+      if (a.reason === 'other' && b.reason !== 'other') return 1;
+      if (b.reason === 'other' && a.reason !== 'other') return -1;
       if (b.tabIds.length !== a.tabIds.length) return b.tabIds.length - a.tabIds.length;
       return b.priority - a.priority;
     });
@@ -469,12 +488,16 @@ export function classifyTabs(
   }
   finalRawGroups.sort((a, b) => getMinIndex(a.tabIds) - getMinIndex(b.tabIds));
 
-  // Assign distinct native Chrome colors (respecting manual groups' colors too)
-  const allocateColor = createColorAllocator(options.reservedColors ?? []);
+  // Assign distinct native Chrome colors (respecting manual groups' colors too), keeping OTR always grey
+  const hasOtrGroup = finalRawGroups.some((g) => g.reason === 'other');
+  const reservedWithOtr = hasOtrGroup
+    ? Array.from(new Set<ChromeGroupColor>([...(options.reservedColors ?? []), 'grey']))
+    : (options.reservedColors ?? []);
+  const allocateColor = createColorAllocator(reservedWithOtr);
   const plannedGroups: PlannedGroup[] = finalRawGroups.map((group) => ({
     key: group.key,
     title: group.title,
-    color: allocateColor(group.preferredColor),
+    color: group.reason === 'other' ? 'grey' : allocateColor(group.preferredColor),
     tabIds: group.tabIds,
     reason: group.reason,
   }));

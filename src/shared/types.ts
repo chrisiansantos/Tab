@@ -24,7 +24,7 @@ export interface PlannedGroup {
   title: string;
   color: ChromeGroupColor;
   tabIds: number[];
-  reason: 'platform' | 'theme' | 'domain' | 'semantic';
+  reason: 'platform' | 'theme' | 'domain' | 'semantic' | 'other';
 }
 
 export interface ClassificationResult {

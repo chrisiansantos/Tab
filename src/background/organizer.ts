@@ -341,7 +341,7 @@ export class TabOrganizer {
       await this.browser.updateTabGroup(newGroupId, {
         title: planned.title,
         color: planned.color,
-        collapsed: false,
+        collapsed: true,
       });
 
       createdGroupIds.push(newGroupId);
