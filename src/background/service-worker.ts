@@ -21,6 +21,27 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
         return organizer.undoLastOrganize(message.windowId);
       case 'FOCUS_GROUP':
         return organizer.focusGroup(message.groupId, message.windowId);
+      case 'TOGGLE_GROUP_COLLAPSE':
+        return organizer.toggleGroupCollapse(message.groupId, message.collapsed, message.windowId);
+      case 'CREATE_GROUP':
+        return organizer.createGroup({
+          title: message.title,
+          color: message.color,
+          tabIds: message.tabIds,
+          collapsed: message.collapsed,
+          windowId: message.windowId,
+        });
+      case 'UPDATE_GROUP':
+        return organizer.updateGroup({
+          groupId: message.groupId,
+          title: message.title,
+          color: message.color,
+          tabIds: message.tabIds,
+          collapsed: message.collapsed,
+          windowId: message.windowId,
+        });
+      case 'DELETE_GROUP':
+        return organizer.deleteGroup(message.groupId, message.windowId);
       case 'SET_ENABLED':
         return organizer.setEnabled(message.enabled, message.windowId);
       default:

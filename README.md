@@ -19,4 +19,10 @@ La versión lista para Chrome se genera en `dist/`.
 
 ## Uso
 
-Haz clic en el icono de **Tab** en la barra de Chrome y pulsa **Organizar pestañas**. Puedes volver a organizar en cualquier momento, pulsar **Deshacer última organización** para revertir el último cambio o usar el interruptor **Activa / Apagada** en la esquina superior para habilitar o deshabilitar la extensión (al apagarla se quitan los grupos creados por Tab conservando los manuales y sin cerrar ninguna pestaña).
+Haz clic en el icono de **Tab** en la barra de Chrome para:
+
+- **Organizar / Reorganizar**: agrupa automáticamente tus pestañas por tema y dominio dejando las carpetas cerradas (`collapsed`), enviando las no categorizadas a `OTR` (gris).
+- **Crear carpetas manuales (`+ Nueva`)**: elige nombre, color nativo de Chrome y qué pestañas incluir (con buscador).
+- **Editar carpetas (icono de lápiz)**: cambia nombre, color, pestañas asignadas, estado abierto/cerrado o desagrupa la carpeta (nunca cierra pestañas). Cualquier carpeta editada pasa a ser **Manual** y se protege al reorganizar o apagar.
+- **Activa / Apagada**: apaga la extensión para quitar las carpetas automáticas conservando intactas tus carpetas manuales.
+- **Deshacer**: revierte la última organización automática.

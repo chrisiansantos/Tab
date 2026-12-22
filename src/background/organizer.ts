@@ -7,6 +7,7 @@ import type {
   GroupSummaryItem,
   ManagedGroupRecord,
   TabSnapshotEntry,
+  TabSummaryItem,
   WindowStateResponse,
   WindowUndoSnapshot,
 } from '../shared/types.js';
@@ -110,6 +111,36 @@ function toSafeColor(color: string | undefined): ChromeGroupColor {
   return isValidChromeColor(color) ? color : 'grey';
 }
 
+function extractDomainLabel(rawUrl: string): string {
+  if (!rawUrl) return '';
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'chrome:' || parsed.protocol === 'edge:' || parsed.protocol === 'about:') {
+      return parsed.protocol.replace(':', '');
+    }
+    return parsed.hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+export interface CreateGroupInput {
+  title: string;
+  color: ChromeGroupColor;
+  tabIds: number[];
+  collapsed?: boolean;
+  windowId?: number;
+}
+
+export interface UpdateGroupInput {
+  groupId: number;
+  title: string;
+  color: ChromeGroupColor;
+  tabIds?: number[];
+  collapsed?: boolean;
+  windowId?: number;
+}
+
 export class TabOrganizer {
   private readonly browser: ChromeBrowserAdapter;
   private readonly storage: StorageAdapter;
@@ -170,22 +201,43 @@ export class TabOrganizer {
     const sortedTabs = [...tabs].sort((a, b) => a.index - b.index);
 
     const tabCountByGroup = new Map<number, number>();
+    const tabIdsByGroup = new Map<number, number[]>();
     const firstTabByGroup = new Map<number, number>();
+    const tabSummaries: TabSummaryItem[] = [];
     let pinnedTabs = 0;
     let ungroupedTabs = 0;
 
     for (const tab of sortedTabs) {
+      const gId = tab.groupId ?? TAB_GROUP_ID_NONE;
+      const url = tab.url ?? tab.pendingUrl ?? '';
+      if (tab.id !== undefined) {
+        tabSummaries.push({
+          id: tab.id,
+          title: (tab.title ?? '').trim() || extractDomainLabel(url) || 'Sin título',
+          url,
+          domain: extractDomainLabel(url),
+          favIconUrl: tab.favIconUrl ?? '',
+          groupId: gId,
+          pinned: Boolean(tab.pinned),
+          active: Boolean(tab.active),
+        });
+      }
+
       if (tab.pinned) {
         pinnedTabs += 1;
         continue;
       }
-      const gId = tab.groupId ?? TAB_GROUP_ID_NONE;
       if (gId === TAB_GROUP_ID_NONE) {
         ungroupedTabs += 1;
       } else {
         tabCountByGroup.set(gId, (tabCountByGroup.get(gId) ?? 0) + 1);
-        if (!firstTabByGroup.has(gId) && tab.id !== undefined) {
-          firstTabByGroup.set(gId, tab.id);
+        if (tab.id !== undefined) {
+          const list = tabIdsByGroup.get(gId) ?? [];
+          list.push(tab.id);
+          tabIdsByGroup.set(gId, list);
+          if (!firstTabByGroup.has(gId)) {
+            firstTabByGroup.set(gId, tab.id);
+          }
         }
       }
     }
@@ -197,6 +249,7 @@ export class TabOrganizer {
         title: (g.title ?? '').trim() || 'Sin nombre',
         color: toSafeColor(g.color),
         tabCount: tabCountByGroup.get(g.id) ?? 0,
+        tabIds: tabIdsByGroup.get(g.id) ?? [],
         collapsed: Boolean(g.collapsed),
         managedByTab: managedIds.has(g.id),
         firstTabId: firstTabByGroup.get(g.id) ?? null,
@@ -223,6 +276,7 @@ export class TabOrganizer {
       hasOrganizedBefore: lastOrganizedAt !== null || managedGroupsCount > 0,
       lastOrganizedAt,
       groups: groupSummaries,
+      tabs: tabSummaries,
     };
   }
 
@@ -524,6 +578,214 @@ export class TabOrganizer {
     return {
       ok: true,
       message: 'Grupo enfocado.',
+      state,
+    };
+  }
+
+  async toggleGroupCollapse(
+    groupId: number,
+    collapsed: boolean,
+    windowIdInput?: number
+  ): Promise<ActionResult> {
+    const windowId = await this.resolveWindowId(windowIdInput);
+    try {
+      await this.browser.updateTabGroup(groupId, { collapsed });
+    } catch {
+      const state = await this.getWindowState(windowId);
+      return {
+        ok: false,
+        message: 'No se pudo cambiar el estado de la carpeta.',
+        state,
+      };
+    }
+
+    const state = await this.getWindowState(windowId);
+    return {
+      ok: true,
+      message: collapsed ? 'Carpeta cerrada.' : 'Carpeta abierta.',
+      state,
+    };
+  }
+
+  private async promoteToManualGroup(windowId: number, groupId: number): Promise<void> {
+    const stored = await this.storage.getManagedGroups(windowId);
+    const filtered = stored.filter((r) => r.groupId !== groupId);
+    if (filtered.length !== stored.length) {
+      await this.storage.setManagedGroups(windowId, filtered);
+    }
+  }
+
+  async createGroup(input: CreateGroupInput): Promise<ActionResult> {
+    const windowId = await this.resolveWindowId(input.windowId);
+    const title = input.title.trim().slice(0, 32);
+    const color = toSafeColor(input.color);
+
+    if (!title) {
+      const state = await this.getWindowState(windowId);
+      return {
+        ok: false,
+        message: 'Escribe un nombre para la carpeta.',
+        state,
+      };
+    }
+
+    const tabs = await this.browser.queryTabs(windowId);
+    const eligibleIds = new Set(
+      tabs
+        .filter((t): t is chrome.tabs.Tab & { id: number } => t.id !== undefined && !t.pinned)
+        .map((t) => t.id)
+    );
+    const validTabIds = Array.from(new Set(input.tabIds)).filter((id) => eligibleIds.has(id));
+
+    if (validTabIds.length === 0) {
+      const state = await this.getWindowState(windowId);
+      return {
+        ok: false,
+        message: 'Selecciona al menos una pestaña para crear la carpeta.',
+        state,
+      };
+    }
+
+    const newGroupId = await this.browser.groupTabs(validTabIds, { windowId });
+    await this.browser.updateTabGroup(newGroupId, {
+      title,
+      color,
+      collapsed: input.collapsed ?? false,
+    });
+
+    // Created manually by user -> NOT added to managedGroups so it stays protected.
+    const state = await this.getWindowState(windowId);
+    const tabWord = validTabIds.length === 1 ? 'pestaña' : 'pestañas';
+    return {
+      ok: true,
+      message: `Carpeta «${title}» creada con ${validTabIds.length} ${tabWord}.`,
+      groupsCreated: 1,
+      tabsOrganized: validTabIds.length,
+      state,
+    };
+  }
+
+  async updateGroup(input: UpdateGroupInput): Promise<ActionResult> {
+    const windowId = await this.resolveWindowId(input.windowId);
+    const title = input.title.trim().slice(0, 32);
+    const color = toSafeColor(input.color);
+
+    if (!title) {
+      const state = await this.getWindowState(windowId);
+      return {
+        ok: false,
+        message: 'El nombre de la carpeta no puede estar vacío.',
+        state,
+      };
+    }
+
+    const [tabs, liveGroups] = await Promise.all([
+      this.browser.queryTabs(windowId),
+      this.browser.queryTabGroups(windowId),
+    ]);
+
+    const targetGroup = liveGroups.find((g) => g.id === input.groupId);
+    if (!targetGroup) {
+      const state = await this.getWindowState(windowId);
+      return {
+        ok: false,
+        message: 'La carpeta ya no existe en esta ventana.',
+        state,
+      };
+    }
+
+    // Handle tab membership updates if explicitly provided
+    let removedAllTabs = false;
+    if (input.tabIds !== undefined) {
+      const unpinnedMap = new Map<number, chrome.tabs.Tab>();
+      for (const tab of tabs) {
+        if (tab.id !== undefined && !tab.pinned) {
+          unpinnedMap.set(tab.id, tab);
+        }
+      }
+
+      const desiredIds = new Set(input.tabIds.filter((id) => unpinnedMap.has(id)));
+      const currentIds = new Set(
+        Array.from(unpinnedMap.values())
+          .filter((t) => t.groupId === input.groupId && t.id !== undefined)
+          .map((t) => t.id as number)
+      );
+
+      const toRemove = Array.from(currentIds).filter((id) => !desiredIds.has(id));
+      const toAdd = Array.from(desiredIds).filter((id) => !currentIds.has(id));
+
+      if (desiredIds.size === 0) {
+        removedAllTabs = true;
+        if (currentIds.size > 0) {
+          await this.browser.ungroupTabs(Array.from(currentIds));
+        }
+      } else {
+        if (toAdd.length > 0) {
+          await this.browser.groupTabs(toAdd, { groupId: input.groupId });
+        }
+        if (toRemove.length > 0) {
+          await this.browser.ungroupTabs(toRemove);
+        }
+      }
+    }
+
+    if (removedAllTabs) {
+      await this.promoteToManualGroup(windowId, input.groupId);
+      const state = await this.getWindowState(windowId);
+      return {
+        ok: true,
+        message: `Carpeta «${title}» desagrupada (pestañas liberadas).`,
+        state,
+      };
+    }
+
+    const updateProps: { title: string; color: ChromeGroupColor; collapsed?: boolean } = {
+      title,
+      color,
+    };
+    if (input.collapsed !== undefined) {
+      updateProps.collapsed = input.collapsed;
+    }
+
+    await this.browser.updateTabGroup(input.groupId, updateProps);
+    // Any user edit promotes the group to Manual so auto-reorganize respects it.
+    await this.promoteToManualGroup(windowId, input.groupId);
+
+    const state = await this.getWindowState(windowId);
+    return {
+      ok: true,
+      message: `Carpeta «${title}» actualizada.`,
+      state,
+    };
+  }
+
+  async deleteGroup(groupId: number, windowIdInput?: number): Promise<ActionResult> {
+    const windowId = await this.resolveWindowId(windowIdInput);
+    const [tabs, liveGroups] = await Promise.all([
+      this.browser.queryTabs(windowId),
+      this.browser.queryTabGroups(windowId),
+    ]);
+
+    const targetGroup = liveGroups.find((g) => g.id === groupId);
+    const label = (targetGroup?.title ?? '').trim() || 'carpeta';
+
+    const tabIdsToRelease = tabs
+      .filter(
+        (t): t is chrome.tabs.Tab & { id: number } =>
+          t.id !== undefined && !t.pinned && t.groupId === groupId
+      )
+      .map((t) => t.id);
+
+    if (tabIdsToRelease.length > 0) {
+      await this.browser.ungroupTabs(tabIdsToRelease);
+    }
+
+    await this.promoteToManualGroup(windowId, groupId);
+    const state = await this.getWindowState(windowId);
+    const tabWord = tabIdsToRelease.length === 1 ? 'pestaña liberada' : 'pestañas liberadas';
+    return {
+      ok: true,
+      message: `«${label}» desagrupada · ${tabIdsToRelease.length} ${tabWord}.`,
       state,
     };
   }

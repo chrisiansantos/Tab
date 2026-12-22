@@ -287,3 +287,82 @@ test('disabling Tab removes Tab-created groups, keeps manual groups and tabs int
     }
   }
 });
+
+test('creates, edits, collapses, and ungroups custom folders while preserving manual protection and tabs', async () => {
+  const initialTabs: MockTab[] = [
+    { id: 1, windowId: 1, url: 'https://www.youtube.com/watch?v=1', title: 'YT 1', index: 0, pinned: false, groupId: -1, active: true },
+    { id: 2, windowId: 1, url: 'https://www.youtube.com/watch?v=2', title: 'YT 2', index: 1, pinned: false, groupId: -1, active: false },
+    { id: 3, windowId: 1, url: 'https://example.com/a', title: 'Nota A', index: 2, pinned: false, groupId: -1, active: false },
+    { id: 4, windowId: 1, url: 'https://example.com/b', title: 'Nota B', index: 3, pinned: false, groupId: -1, active: false },
+    { id: 5, windowId: 1, url: 'https://mail.google.com', title: 'Correo', index: 4, pinned: true, groupId: -1, active: false },
+  ];
+
+  const { tabs, groups, organizer } = createMockEnv(initialTabs);
+
+  // 1. Create a custom manual folder (ignoring pinned tab 5 even if passed)
+  const createRes = await organizer.createGroup({
+    title: 'Investigación',
+    color: 'cyan',
+    tabIds: [3, 5],
+    collapsed: true,
+    windowId: 1,
+  });
+  assert.equal(createRes.ok, true);
+  assert.equal(createRes.state.manualGroupsCount, 1);
+  assert.equal(createRes.state.tabs.length, 5);
+  assert.equal(tabs.find((t) => t.id === 5)?.groupId, -1); // pinned untouched
+
+  const customGroup = createRes.state.groups.find((g) => g.title === 'Investigación');
+  assert.ok(customGroup);
+  if (!customGroup) throw new Error('Expected custom group');
+  assert.equal(customGroup.color, 'cyan');
+  assert.equal(customGroup.collapsed, true);
+  assert.equal(customGroup.managedByTab, false);
+  assert.deepEqual(customGroup.tabIds, [3]);
+
+  // 2. Toggle collapse / expand directly
+  const expandRes = await organizer.toggleGroupCollapse(customGroup.id, false, 1);
+  assert.equal(expandRes.ok, true);
+  assert.equal(groups.get(customGroup.id)?.collapsed, false);
+
+  // 3. Auto-organize should preserve custom manual folder and only group remaining free tabs
+  const orgRes = await organizer.organizeWindow(1);
+  assert.equal(orgRes.ok, true);
+  assert.equal(orgRes.preservedManualGroups, 1);
+  const autoYt = orgRes.state.groups.find((g) => g.title === 'YT');
+  assert.ok(autoYt);
+  if (!autoYt) throw new Error('Expected auto YT group');
+  assert.equal(autoYt.managedByTab, true);
+
+  // 4. Editing an auto group promotes it to Manual and updates title, color, and tab membership
+  const editRes = await organizer.updateGroup({
+    groupId: autoYt.id,
+    title: 'Videos Fav',
+    color: 'pink',
+    tabIds: [1, 2, 4],
+    collapsed: true,
+    windowId: 1,
+  });
+  assert.equal(editRes.ok, true);
+  const edited = editRes.state.groups.find((g) => g.id === autoYt.id);
+  assert.ok(edited);
+  if (!edited) throw new Error('Expected edited group');
+  assert.equal(edited.title, 'Videos Fav');
+  assert.equal(edited.color, 'pink');
+  assert.equal(edited.collapsed, true);
+  assert.equal(edited.managedByTab, false); // promoted to manual!
+  assert.deepEqual(edited.tabIds.sort((a, b) => a - b), [1, 2, 4]);
+
+  // 5. Turning Tab OFF must preserve both manual folders and never close any tab
+  const offRes = await organizer.setEnabled(false, 1);
+  assert.equal(offRes.ok, true);
+  assert.equal(offRes.state.manualGroupsCount, 2);
+  assert.equal(tabs.length, 5);
+
+  // 6. Deleting (ungrouping) a folder releases its tabs without closing any
+  const delRes = await organizer.deleteGroup(customGroup.id, 1);
+  assert.equal(delRes.ok, true);
+  assert.equal(tabs.length, 5);
+  assert.equal(tabs.find((t) => t.id === 3)?.groupId, -1);
+  assert.equal(groups.has(customGroup.id), false);
+});

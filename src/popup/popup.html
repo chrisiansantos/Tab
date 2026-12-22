@@ -8,104 +8,188 @@
   </head>
   <body>
     <main class="app" aria-live="polite">
-      <header class="header">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="tabGrad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#60A5FA" />
-                  <stop offset="55%" stop-color="#818CF8" />
-                  <stop offset="100%" stop-color="#38BDF8" />
-                </linearGradient>
-              </defs>
-              <rect x="2" y="2" width="24" height="24" rx="7" fill="url(#tabGrad)" fill-opacity="0.16" stroke="url(#tabGrad)" stroke-opacity="0.45" stroke-width="1.2" />
-              <path d="M6.5 10.5C6.5 9.119 7.619 8 9 8H13.4C14.15 8 14.86 8.338 15.33 8.92L16.2 10H19.5C20.605 10 21.5 10.895 21.5 12V17.5C21.5 18.881 20.381 20 19 20H9C7.619 20 6.5 18.881 6.5 17.5V10.5Z" fill="url(#tabGrad)" />
-              <rect x="9.5" y="13.2" width="9" height="1.6" rx="0.8" fill="#0B0E14" fill-opacity="0.85" />
-              <rect x="9.5" y="16" width="5.6" height="1.6" rx="0.8" fill="#0B0E14" fill-opacity="0.65" />
-            </svg>
+      <!-- ==================== MAIN VIEW ==================== -->
+      <div id="view-main" class="view">
+        <header class="header">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="tabGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#818CF8" />
+                    <stop offset="52%" stop-color="#38BDF8" />
+                    <stop offset="100%" stop-color="#34D399" />
+                  </linearGradient>
+                </defs>
+                <rect x="2" y="2" width="28" height="28" rx="9" fill="#131926" stroke="url(#tabGrad)" stroke-opacity="0.48" stroke-width="1.25" />
+                <path d="M7.5 12C7.5 10.62 8.62 9.5 10 9.5H14.6C15.4 9.5 16.15 9.88 16.62 10.52L17.4 11.6H22C23.38 11.6 24.5 12.72 24.5 14.1V20C24.5 21.38 23.38 22.5 22 22.5H10C8.62 22.5 7.5 21.38 7.5 20V12Z" fill="url(#tabGrad)" />
+                <rect x="11" y="15.2" width="10" height="1.8" rx="0.9" fill="#0B0F17" fill-opacity="0.82" />
+                <rect x="11" y="18.3" width="6.2" height="1.8" rx="0.9" fill="#0B0F17" fill-opacity="0.58" />
+              </svg>
+            </div>
+            <div class="brand-text">
+              <h1 class="brand-title">Tab</h1>
+              <p class="brand-subtitle" id="header-subtitle">Espacio de pestañas</p>
+            </div>
           </div>
-          <div class="brand-text">
-            <h1 class="brand-title">Tab</h1>
-            <p class="brand-subtitle">Organizador inteligente</p>
+
+          <button
+            id="btn-toggle-enabled"
+            class="power-toggle is-on"
+            type="button"
+            role="switch"
+            aria-checked="true"
+            title="Desactivar Tab y quitar sus carpetas automáticas"
+          >
+            <span class="power-label" id="power-label">Activa</span>
+            <span class="power-track" aria-hidden="true">
+              <span class="power-thumb"></span>
+            </span>
+          </button>
+        </header>
+
+        <section class="stats-grid" aria-label="Resumen de la ventana actual">
+          <div class="stat-card accent-blue">
+            <span class="stat-value" id="stat-tabs">0</span>
+            <span class="stat-label">Pestañas</span>
           </div>
-        </div>
-        <button
-          id="btn-toggle-enabled"
-          class="power-toggle is-on"
-          type="button"
-          role="switch"
-          aria-checked="true"
-          title="Desactivar Tab y quitar sus grupos"
-        >
-          <span class="power-label" id="power-label">Activa</span>
-          <span class="power-track" aria-hidden="true">
-            <span class="power-thumb"></span>
-          </span>
-        </button>
-      </header>
+          <div class="stat-card accent-purple">
+            <span class="stat-value" id="stat-groups">0</span>
+            <span class="stat-label">Carpetas</span>
+          </div>
+          <div class="stat-card accent-slate">
+            <span class="stat-value" id="stat-ungrouped">0</span>
+            <span class="stat-label">Libres</span>
+          </div>
+        </section>
 
-      <section class="stats-grid" aria-label="Resumen de la ventana actual">
-        <div class="stat-card">
-          <span class="stat-value" id="stat-tabs">0</span>
-          <span class="stat-label">Pestañas</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-value" id="stat-groups">0</span>
-          <span class="stat-label">Grupos</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-value" id="stat-ungrouped">0</span>
-          <span class="stat-label">Sin agrupar</span>
-        </div>
-      </section>
+        <section class="action-bar">
+          <button id="btn-organize" class="btn btn-primary" type="button">
+            <span class="btn-icon" id="organize-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none">
+                <path d="M10 2.75L11.75 7.25L16.25 9L11.75 10.75L10 15.25L8.25 10.75L3.75 9L8.25 7.25L10 2.75Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span id="organize-label">Organizar</span>
+          </button>
 
-      <section class="actions">
-        <button id="btn-organize" class="btn btn-primary" type="button">
-          <span class="btn-icon" id="organize-icon" aria-hidden="true">
-            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M10 2.75L11.75 7.25L16.25 9L11.75 10.75L10 15.25L8.25 10.75L3.75 9L8.25 7.25L10 2.75Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-              <path d="M15.75 14L16.4 15.6L18 16.25L16.4 16.9L15.75 18.5L15.1 16.9L13.5 16.25L15.1 15.6L15.75 14Z" fill="currentColor" />
+          <button id="btn-new-group" class="btn btn-secondary" type="button" title="Crear una nueva carpeta personalizada">
+            <span class="btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none">
+                <path d="M10 4.5V15.5M4.5 10H15.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span>Nueva</span>
+          </button>
+
+          <button id="btn-undo" class="btn btn-icon-only" type="button" disabled title="Deshacer última organización" aria-label="Deshacer última organización">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path d="M7.5 6L3.75 9.75L7.5 13.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M4.25 9.75H12.25C14.459 9.75 16.25 11.541 16.25 13.75C16.25 15.2 15.48 16.47 14.32 17.17" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" />
             </svg>
-          </span>
-          <span id="organize-label">Organizar pestañas</span>
-        </button>
+          </button>
+        </section>
 
-        <button id="btn-undo" class="btn btn-secondary" type="button" disabled>
-          <span class="btn-icon" aria-hidden="true">
-            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M7.5 6L3.75 9.75L7.5 13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M4.25 9.75H12.25C14.459 9.75 16.25 11.541 16.25 13.75C16.25 15.2 15.48 16.47 14.32 17.17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-          </span>
-          <span>Deshacer última organización</span>
-        </button>
-      </section>
+        <div id="status-banner" class="status-banner hidden" role="status">
+          <span class="status-indicator" id="status-indicator"></span>
+          <span class="status-text" id="status-text"></span>
+        </div>
 
-      <div id="status-banner" class="status-banner hidden" role="status">
-        <span class="status-indicator" id="status-indicator"></span>
-        <span class="status-text" id="status-text"></span>
+        <section class="groups-section">
+          <div class="section-header">
+            <h2 class="section-title">Carpetas</h2>
+            <div class="filter-pills" role="tablist" aria-label="Filtrar carpetas">
+              <button class="filter-pill is-active" data-filter="all" type="button">Todas</button>
+              <button class="filter-pill" data-filter="manual" type="button">Manual</button>
+              <button class="filter-pill" data-filter="auto" type="button">Auto</button>
+            </div>
+          </div>
+
+          <ul id="groups-list" class="groups-list" aria-label="Lista de carpetas de pestañas"></ul>
+
+          <div id="empty-state" class="empty-state hidden">
+            <p class="empty-title" id="empty-title">Sin carpetas activas</p>
+            <p class="empty-desc" id="empty-desc">
+              Pulsa <strong>Organizar</strong> para agrupar automáticamente o <strong>+ Nueva</strong> para crear una carpeta personalizada.
+            </p>
+          </div>
+        </section>
+
+        <footer class="footer">
+          <span class="footer-note">100% local · Las carpetas manuales se conservan siempre</span>
+        </footer>
       </div>
 
-      <section class="groups-section">
-        <div class="section-header">
-          <h2 class="section-title">Grupos en esta ventana</h2>
-          <span class="section-meta" id="manual-meta"></span>
+      <!-- ==================== CREATE / EDIT FOLDER VIEW ==================== -->
+      <div id="view-editor" class="view editor-view hidden" aria-label="Editor de carpeta">
+        <header class="editor-header">
+          <button id="btn-editor-back" class="btn-back" type="button" title="Volver" aria-label="Volver">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path d="M12.25 4.75L7 10L12.25 15.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div class="editor-heading">
+            <h2 class="editor-title" id="editor-title">Nueva carpeta</h2>
+            <span class="editor-preview-pill" id="editor-preview-pill">
+              <span class="group-dot" id="editor-preview-dot"></span>
+              <span id="editor-preview-text">Carpeta</span>
+            </span>
+          </div>
+        </header>
+
+        <div class="editor-body">
+          <div class="field-group">
+            <label class="field-label" for="input-group-name">Nombre</label>
+            <input
+              id="input-group-name"
+              class="text-input"
+              type="text"
+              maxlength="32"
+              placeholder="Ej. Trabajo, Música, Proyecto..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <span class="field-label">Color</span>
+              <span class="field-hint" id="selected-color-name">Azul</span>
+            </div>
+            <div id="color-swatches" class="color-swatches" role="radiogroup" aria-label="Color nativo de Chrome"></div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <span class="field-label">Pestañas <span class="tab-count-badge" id="editor-selected-count">0</span></span>
+              <button id="btn-select-free" class="link-btn" type="button">Seleccionar libres</button>
+            </div>
+            <input
+              id="input-tab-search"
+              class="search-input"
+              type="search"
+              placeholder="Filtrar pestañas por título o dominio..."
+              autocomplete="off"
+            />
+            <ul id="editor-tabs-list" class="editor-tabs-list" aria-label="Pestañas disponibles"></ul>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="input-group-collapsed" type="checkbox" />
+            <span class="checkbox-visual" aria-hidden="true"></span>
+            <span class="checkbox-label">Mantener carpeta cerrada en la barra</span>
+          </label>
         </div>
 
-        <ul id="groups-list" class="groups-list" aria-label="Lista de grupos de pestañas"></ul>
-
-        <div id="empty-state" class="empty-state hidden">
-          <p class="empty-title" id="empty-title">Sin grupos activos</p>
-          <p class="empty-desc" id="empty-desc">
-            Pulsa <strong>Organizar pestañas</strong> para agrupar automáticamente por tema y dominio sin cerrar ninguna pestaña.
-          </p>
-        </div>
-      </section>
-
-      <footer class="footer">
-        <span class="footer-note">100% local · Conserva grupos manuales · Nunca cierra pestañas</span>
-      </footer>
+        <footer class="editor-footer">
+          <button id="btn-editor-delete" class="btn btn-danger hidden" type="button" title="Libera las pestañas sin cerrar ninguna">
+            Desagrupar
+          </button>
+          <div class="editor-footer-right">
+            <button id="btn-editor-cancel" class="btn btn-ghost" type="button">Cancelar</button>
+            <button id="btn-editor-save" class="btn btn-primary btn-save" type="button">Crear</button>
+          </div>
+        </footer>
+      </div>
     </main>
 
     <script type="module" src="popup.js"></script>

@@ -12,6 +12,18 @@ export const CHROME_GROUP_COLORS: readonly ChromeGroupColor[] = [
   'grey',
 ] as const;
 
+export const CHROME_COLOR_LABELS: Record<ChromeGroupColor, string> = {
+  blue: 'Azul',
+  purple: 'Morado',
+  cyan: 'Cian',
+  orange: 'Naranja',
+  red: 'Rojo',
+  green: 'Verde',
+  pink: 'Rosa',
+  yellow: 'Amarillo',
+  grey: 'Gris',
+};
+
 export const CHROME_COLOR_HEX: Record<ChromeGroupColor, { dot: string; bg: string; border: string; text: string }> = {
   blue: {
     dot: '#669DF6',

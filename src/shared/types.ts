@@ -62,11 +62,23 @@ export interface ManagedGroupRecord {
   createdAt: number;
 }
 
+export interface TabSummaryItem {
+  id: number;
+  title: string;
+  url: string;
+  domain: string;
+  favIconUrl: string;
+  groupId: number;
+  pinned: boolean;
+  active: boolean;
+}
+
 export interface GroupSummaryItem {
   id: number;
   title: string;
   color: ChromeGroupColor;
   tabCount: number;
+  tabIds: number[];
   collapsed: boolean;
   managedByTab: boolean;
   firstTabId: number | null;
@@ -85,6 +97,7 @@ export interface WindowStateResponse {
   hasOrganizedBefore: boolean;
   lastOrganizedAt: number | null;
   groups: GroupSummaryItem[];
+  tabs: TabSummaryItem[];
 }
 
 export interface ActionResult {
@@ -101,4 +114,23 @@ export type RuntimeRequest =
   | { type: 'ORGANIZE_WINDOW'; windowId?: number }
   | { type: 'UNDO_LAST_ORGANIZE'; windowId?: number }
   | { type: 'FOCUS_GROUP'; groupId: number; windowId?: number }
+  | { type: 'TOGGLE_GROUP_COLLAPSE'; groupId: number; collapsed: boolean; windowId?: number }
+  | {
+      type: 'CREATE_GROUP';
+      title: string;
+      color: ChromeGroupColor;
+      tabIds: number[];
+      collapsed?: boolean;
+      windowId?: number;
+    }
+  | {
+      type: 'UPDATE_GROUP';
+      groupId: number;
+      title: string;
+      color: ChromeGroupColor;
+      tabIds?: number[];
+      collapsed?: boolean;
+      windowId?: number;
+    }
+  | { type: 'DELETE_GROUP'; groupId: number; windowId?: number }
   | { type: 'SET_ENABLED'; enabled: boolean; windowId?: number };
